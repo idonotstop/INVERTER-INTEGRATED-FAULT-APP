@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>인버터 통합 고장코드 앱</title>
+<meta name="claude:search" content="ABB ACS800, LS G100, Inovance MD290 인버터 가운데 기종을 골라 고장코드의 원인과 조치를 보고 듣는 앱. ACS800은 표준과 크레인 프로그램을 나눠 찾고, 즐겨찾기와 메모를 남긴다. 조작 패널 액정처럼 생긴 검색창이 있는 회색 화면. Inverter fault code lookup, web app.">
+<meta name="description" content="ABB ACS800, LS G100, Inovance MD290 인버터의 고장코드를 말이나 글로 찾아 조치 방법을 듣는 앱">
+<meta property="og:title" content="인버터 통합 고장코드 앱">
+<meta property="og:description" content="기종을 고르고 코드나 증상을 넣으면 원인과 조치를 보여 주고 읽어 줍니다.">
+<meta name="theme-color" content="#343b3e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="인버터 통합">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="unset">
+<div class="app" id="app">
+  <section class="browse" id="browse" aria-label="고장코드 찾기">
+    <header class="keypad">
+      <div class="topbar">
+        <h1>인버터 통합 고장코드 앱</h1>
+        <button type="button" id="share" hidden>공유</button>
+        <button type="button" id="sound" hidden></button>
+      </div>
+      <div class="seg" id="progs" role="group" aria-label="인버터 기종 선택"></div>
+      <div class="seg sub" id="subs" role="group" aria-label="ACS800 제어 프로그램 선택" hidden></div>
+    </header>
+    <div class="find" id="find" hidden>
+      <form class="lcd" id="search-form" role="search">
+        <label for="q" id="q-label">코드, 이름, 증상</label>
+        <div class="lcd-line">
+          <input id="q" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+          <button type="button" id="clear" hidden>지우기</button>
+        </div>
+        <p id="count" role="status"></p>
+      </form>
+      <p class="say-hint" id="say-hint" hidden>키보드의 마이크를 누르고 말한 뒤, 키보드의 ‘검색’을 누르세요.</p>
+    </div>
+    <div class="keypad" id="filter-bar" hidden><div class="filters" id="filters" role="group" aria-label="종류 선택"></div></div>
+    <div id="tips"></div>
+    <div id="recent" class="recent" hidden></div>
+    <div id="results"></div>
+    <footer class="about">
+      <p>ABB, LS ELECTRIC, Inovance가 만들거나 승인한 앱이 아닙니다. 각 회사의 매뉴얼을 한국어로 정리한 참고 자료이므로, 작업 전에 해당 기기의 매뉴얼 원문을 확인하세요.</p>
+      <p>검색어, 메모, 즐겨찾기는 이 앱이 어디에도 보내지 않습니다. 말소리는 휴대폰의 받아쓰기 기능이 처리합니다.</p>
+    </footer>
+  </section>
+  <main class="detail" id="detail" tabindex="-1"></main>
+</div>
+<div class="dock">
+  <p id="mic-status" role="status" hidden></p>
+  <button type="button" class="main" id="say">말로 찾기</button>
+  <button type="button" id="mic" hidden>앱 마이크</button>
+</div>
+<noscript>이 앱을 쓰려면 브라우저에서 자바스크립트를 켜야 합니다.</noscript>
+<script src="acs800.js"></script>
+<script src="acs800-crane.js"></script>
+<script src="acs800-hw.js"></script>
+<script src="g100.js"></script>
+<script src="md290.js"></script>
+<script src="search.js"></script>
+<script src="find-acs800.js"></script>
+<script src="find-g100-md290.js"></script>
+<script src="manual.js"></script>
+<script src="speech.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
