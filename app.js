@@ -26,7 +26,7 @@
   };
   const STORE_KEY = 'inverter-web';
   const OLD_KEYS = ['acs800-web', 'g100-md290-web']; // 같은 주소에 있던 이전 앱의 즐겨찾기와 메모를 처음 한 번 가져온다
-  const TITLE = '인버터 통합 고장코드 앱';
+  const TITLE = 'INVERTER INTEGRATED FAULT APP';
   const $ = (id) => document.getElementById(id);
 
   // ---- 기기 저장 ----
@@ -39,7 +39,7 @@
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(STORE_KEY)) || carryOver(); } catch { /* 저장소를 못 쓰면 빈 상태로 시작 */ }
     const ids = (v) => (Array.isArray(v) ? v.filter((id) => byId.has(id)) : []);
-    return { fav: ids(saved.fav), recent: ids(saved.recent), memo: saved.memo && typeof saved.memo === 'object' ? saved.memo : {}, model: Object.hasOwn(MODEL, saved.model) ? saved.model : '', prog: saved.prog === 'crane' ? 'crane' : 'std', sound: saved.sound !== false, noInstallTip: saved.noInstallTip === true };
+    return { fav: ids(saved.fav), recent: ids(saved.recent), memo: saved.memo && typeof saved.memo === 'object' ? saved.memo : {}, model: Object.hasOwn(MODEL, saved.model) ? saved.model : '', prog: saved.prog === 'crane' ? 'crane' : 'std', sound: saved.sound !== false, noInstallTip: saved.noInstallTip === true, added: saved.added === true };
   }
   function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); return true; } catch { return false; } }
 
@@ -135,7 +135,7 @@
 
   function chooser() {
     return h('div', { class: 'choose' }, h('h2', null, '인버터 기종을 고르세요'), h('p', null, '기종이 다르면 코드와 조치가 다릅니다. 인버터 명판에서 확인하세요.'),
-      Object.keys(MODEL).map((m) => h('button', { type: 'button', onclick: () => setModel(m) }, h('strong', null, MODEL[m]), h('span', null, MAKER[m]), h('span', null, SHOWN[m]))));
+      Object.keys(MODEL).map((m) => h('button', { type: 'button', 'data-model': m, onclick: () => setModel(m) }, h('strong', null, MODEL[m]), h('span', null, MAKER[m]), h('span', null, SHOWN[m]))));
   }
   function emptyHelp(query) {
     // 다른 기종에 똑같은 코드나 이름이 있으면 알려 준다. ACS800은 프로그램까지 맞춰 연다.
@@ -202,13 +202,13 @@
   }
   function setProg(p) {
     state.prog = p; save(); hush(); note('');
-    if (current && !pools[p].includes(byId.get(current))) { location.hash = ''; route(); }
+    if (current && !pools[p].includes(byId.get(current))) leave();
     renderList();
   }
   function setModel(m) {
     state.model = m; save(); hush(); note('');
     if (filter === 'warning' || filter === 'symptom') filter = 'all';
-    if (current && modelOf(byId.get(current)) !== m) { location.hash = ''; route(); }
+    if (current && modelOf(byId.get(current)) !== m) leave();
     renderList(); window.scrollTo(0, 0);
   }
 
@@ -255,7 +255,7 @@
     memo.value = state.memo[e.id] || '';
 
     const top = (status, shown) => h('div', { class: 'readout' },
-      h('div', { class: 'bar' }, h('button', { type: 'button', class: 'back', onclick: () => { location.hash = ''; } }, '‹ 목록으로'), fav),
+      h('div', { class: 'bar' }, h('button', { type: 'button', class: 'back', onclick: toList }, '‹ 목록으로'), fav),
       h('div', { class: `lcd display ${e.type}` }, h('span', { class: 'status' }, status), shown),
       Speech.canSpeak && h('button', { type: 'button', id: 'listen', class: 'listen', onclick: () => { if (reading) hush(); else read(script(e)); } }));
     const memoBox = [h('h3', null, h('label', { for: 'memo' }, '현장 메모')), memo, memoHint];
@@ -317,13 +317,31 @@
   }
 
   // ---- 화면 전환 ----
-  function go(id) { if (location.hash.slice(1) !== id) location.hash = id; if (current !== (id || null)) route(); }
+  // 방문 기록마다 목록에서 몇 단계 들어왔는지 적어 둔다. 그래야 ‘목록으로’가 기록을 되감아, 휴대폰의 뒤로 가기로 닫은 고장이 다시 열리지 않는다.
+  let depth = 0, rewind = 0;
+  function mark(next) {
+    const known = history.state && history.state.depth;
+    depth = !next ? 0 : Number.isInteger(known) ? known : current === null && !$('detail').childNodes.length ? 0 : depth + 1;
+    try { history.replaceState({ depth }, ''); } catch { /* 막힌 환경에서는 기록 없이 동작 */ }
+  }
+  function leave() {
+    try { history.replaceState({ depth: 0 }, '', location.href.split('#')[0]); } catch { location.hash = ''; }
+    route();
+  }
+  function toList() {
+    if (!depth) { leave(); return; }
+    history.go(-depth);
+    rewind = setTimeout(() => { if (current) leave(); }, 400); // 되감기가 막힌 환경
+  }
+  function go(id) {
+    if (!id) { if (current || location.hash) leave(); return; }
+ if (location.hash.slice(1) !== id) location.hash = id; if (current !== (id || null)) route(); }
   function route() {
     let id = '';
     try { id = decodeURIComponent(location.hash.slice(1)); } catch { /* 깨진 주소는 목록으로 */ }
     const next = byId.has(id) ? id : null;
     if (next === current && $('detail').childNodes.length) return;
-    hush();
+    hush(); clearTimeout(rewind); mark(next);
     if (current === null && next) listScroll = window.scrollY;
     current = next;
     if (next) {
@@ -339,22 +357,41 @@
     if (next) { window.scrollTo(0, 0); $('detail').scrollTop = 0; $('detail').focus({ preventScroll: true }); } else window.scrollTo(0, listScroll);
   }
 
-  // ---- 말로 찾기 ----
+  // ---- 음성 검색 ----
   function fresh() { hush(); note(''); listScroll = 0; go(''); filter = 'all'; $('q').value = ''; renderList(); window.scrollTo(0, 0); $('browse').scrollTop = 0; }
-  // 기본: 키보드를 띄워 키보드의 마이크로 말하게 한다. focus는 누른 순간 바로 불러야 키보드가 올라온다.
-  $('say').addEventListener('click', () => { if (listening) return; fresh(); $('say-hint').hidden = false; $('q').focus(); });
-  const MIC_FAIL = '앱 마이크가 듣지 못했습니다. ‘말로 찾기’를 눌러 키보드의 마이크를 써 주세요.';
-  function paintMic() { $('mic').textContent = listening ? '듣는 중. 누르면 찾기' : '앱 마이크'; $('mic').classList.toggle('on', listening); $('say').hidden = listening; }
-  $('mic').addEventListener('click', () => {
-    if (listening) { Speech.stopListening(); return; }
-    fresh(); listening = true; paintMic(); note(`${MODEL[state.model]} 코드나 고장 이름을 말씀하세요.`);
+  const SAY = '말로 찾으려면 키보드의 마이크를 누르고 말한 뒤, 키보드의 ‘검색’을 누르세요.';
+  const MIC_FAIL = '말소리를 듣지 못했습니다. 다시 누르거나, 검색창을 누르고 키보드의 마이크를 써 주세요.';
+  const MIC_OFF = { 'not-allowed': '마이크가 허용되지 않았습니다. 휴대폰 설정에서 마이크를 허용하거나, 검색창을 누르고 키보드의 마이크를 써 주세요.', 'audio-capture': '마이크를 쓸 수 없습니다. 통화 중이면 끝낸 뒤 다시 눌러 주세요.', network: '음성 검색에는 인터넷이 필요합니다. 검색창에 글자로 넣어 주세요.', start: MIC_FAIL };
+  MIC_OFF['service-not-allowed'] = MIC_OFF['not-allowed'];
+  const LISTEN_MS = 60000; // 말이 없어도 이 시간까지는 켜 둔다
+  let stopped = false; // 사용자가 다시 눌러 껐는지
+  // 다른 화면 안에 끼워져 열리면(미리보기) 마이크가 막혀 있는 때가 많다.
+  function micBlocked() {
+    if (window.top === window) return false;
+    const policy = document.permissionsPolicy || document.featurePolicy;
+    return !(policy && policy.allowsFeature('microphone'));
+  }
+  function paintMic() { $('mic').textContent = listening ? '음성 검색 듣는 중' : '음성 검색'; $('mic').classList.toggle('on', listening); $('mic').setAttribute('aria-pressed', String(listening)); }
+  function hear(until) {
     Speech.listen({
       text: (t) => { $('q').value = t; renderList(); },
       end: (t, error) => {
-        listening = false; paintMic(); note('');
-        if (t) { $('q').value = t; renderList(); submit(); } else note(error === 'not-allowed' ? '마이크가 허용되지 않았습니다. ‘말로 찾기’를 눌러 키보드의 마이크를 써 주세요.' : MIC_FAIL);
+        // 휴대폰은 말이 없으면 몇 초 만에 듣기를 끝낸다. 사용자가 끄기 전에는 이어서 듣는다.
+        if (!t && !stopped && !MIC_OFF[error] && Date.now() < until) { setTimeout(() => { if (stopped) off(); else hear(until); }, 300); return; }
+        off();
+        if (t) { $('q').value = t; renderList(); submit(); } else if (!stopped) note(MIC_OFF[error] || MIC_FAIL);
       },
     });
+  }
+  function off() { listening = false; paintMic(); note(''); }
+  $('mic').addEventListener('click', () => {
+    if (listening) { stopped = true; Speech.stopListening(); off(); return; }
+    fresh();
+    // 앱이 직접 듣지 못하는 곳에서는 키보드를 띄워 키보드의 마이크로 말하게 한다. focus는 누른 순간 바로 불러야 키보드가 올라온다.
+    const blocked = Speech.canListen && micBlocked();
+    if (!Speech.canListen || blocked) { $('say-hint').textContent = (blocked ? '미리보기에서는 마이크가 막혀 있어 키보드를 열었습니다. 실제 앱에서는 바로 들을 수 있습니다. ' : '') + SAY; $('say-hint').hidden = false; $('q').focus(); return; }
+    listening = true; stopped = false; paintMic(); note(`${MODEL[state.model]} 코드나 고장 이름을 말씀하세요. 말이 끝나면 찾습니다. 다시 누르면 꺼집니다.`);
+    hear(Date.now() + LISTEN_MS);
   });
 
   // ---- 안내 ----
@@ -364,35 +401,57 @@
   const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   const kakao = /KAKAOTALK/i.test(ua);
   let installer = null; // 안드로이드 크롬이 주는 설치 창
+  const HOW = ios ? '앱처럼 쓰려면 사파리의 공유 버튼을 누르고 ‘홈 화면에 추가’를 고르세요. 공유 버튼이 안 보이면 점 세 개(…) 메뉴 안에 있습니다.' : '앱처럼 쓰려면 크롬의 점 세 개 메뉴에서 ‘홈 화면에 추가’를 고르세요. 삼성 인터넷은 아래쪽 메뉴에 있습니다.';
+  async function install() { const p = installer; installer = null; p.prompt(); const c = await p.userChoice; if (c.outcome === 'accepted') state.added = true; save(); tips(); }
   function tips() {
+    $('install').hidden = installed || state.added || kakao || !(ios || android || installer); // 안내만 닫았으면 맨 아래에 남고, 한 번 추가하면 다시 나오지 않는다
     const close = h('button', { type: 'button', onclick: () => { state.noInstallTip = true; save(); tips(); } }, '닫기');
     if (kakao) {
       $('tips').replaceChildren(h('div', { class: 'tip' },
-        h('p', null, '카카오톡 안에서 열렸습니다. 말로 찾기와 홈 화면 추가는 ', ios ? '사파리' : '크롬', '에서 열어야 잘 됩니다.'),
+        h('p', null, '카카오톡 안에서 열렸습니다. 음성 검색과 홈 화면 추가는 ', ios ? '사파리' : '크롬', '에서 열어야 잘 됩니다.'),
         h('a', { href: 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href) }, ios ? '사파리로 열기' : '브라우저로 열기')));
-    } else if (installed || state.noInstallTip || !(ios || android || installer)) $('tips').replaceChildren();
+    } else if (installed || state.added || state.noInstallTip || !(ios || android || installer)) $('tips').replaceChildren();
     else if (installer) {
       $('tips').replaceChildren(h('div', { class: 'tip' }, h('p', null, '홈 화면에 추가하면 앱처럼 열 수 있습니다.'),
-        h('button', { type: 'button', onclick: async () => { const p = installer; installer = null; p.prompt(); const c = await p.userChoice; if (c.outcome === 'accepted') state.noInstallTip = true; save(); tips(); } }, '홈 화면에 추가'), ' ', close));
+        h('button', { type: 'button', onclick: install }, '홈 화면에 추가'), ' ', close));
     } else {
       $('tips').replaceChildren(h('div', { class: 'tip' },
-        h('p', null, ios ? '앱처럼 쓰려면 사파리의 공유 버튼을 누르고 ‘홈 화면에 추가’를 고르세요. 공유 버튼이 안 보이면 점 세 개(…) 메뉴 안에 있습니다.' : '앱처럼 쓰려면 크롬의 점 세 개 메뉴에서 ‘홈 화면에 추가’를 고르세요. 삼성 인터넷은 아래쪽 메뉴에 있습니다.'), close));
+        h('p', null, HOW), h('button', { type: 'button', onclick: added }, '추가했습니다'), ' ', close));
     }
   }
   window.addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); installer = ev; tips(); });
-  window.addEventListener('appinstalled', () => { installer = null; state.noInstallTip = true; save(); tips(); });
+  window.addEventListener('appinstalled', () => { installer = null; added(); });
+  function added() { state.added = true; save(); $('install-how').hidden = true; tips(); }
+  if (installed && !state.added) { state.added = true; save(); } // 홈 화면에서 열렸으면 이미 추가한 것이다
 
   // ---- 시작 ----
+  // 제목을 한 줄에 들어가는 가장 큰 크기로 맞춘다. 글꼴 너비가 휴대폰마다 달라 직접 잰다.
+  function fitTitle() {
+    const t = document.querySelector('h1');
+    t.style.fontSize = '60px'; // 넘치게 해 놓고 글자 너비를 잰다
+    t.style.fontSize = `${Math.min(27, Math.floor(600 * t.clientWidth / (t.scrollWidth + 1)) / 10)}px`;
+  }
+  fitTitle(); window.addEventListener('resize', fitTitle);
   const phone = ios || android;
+  // 웹앱은 스스로 창을 닫지 못하는 때가 많다. 닫아 보고, 그대로면 휴대폰에서 닫는 방법을 알려 준다.
+  const QUIT = ios ? '아이폰은 앱이 스스로 꺼지지 못하게 막습니다. 화면 맨 아래를 위로 쓸어 올리면 닫힙니다. 홈 버튼이 있는 아이폰은 홈 버튼을 누르세요.'
+    : android ? '휴대폰이 앱 스스로 꺼지는 것을 막았습니다. 휴대폰의 뒤로 가기를 누르면 닫힙니다.' : '브라우저의 탭이나 창을 닫으면 됩니다.';
+  $('quit').addEventListener('click', () => {
+    $('quit').classList.add('pressed'); setTimeout(() => $('quit').classList.remove('pressed'), 700); // 살짝 눌러도 색이 바뀐 것이 보이게
+    hush(); window.close();
+    setTimeout(() => { $('quit-how').textContent = QUIT; $('quit-how').hidden = false; }, 300);
+  });
+  $('install').addEventListener('click', () => { if (installer) install(); else { $('install-how').replaceChildren(HOW, ' ', h('button', { type: 'button', onclick: added }, '추가했습니다')); $('install-how').hidden = false; } });
   $('filters').append(...FILTERS.map(([key, label]) => h('button', { type: 'button', 'data-filter': key, onclick: () => { filter = key; renderList(); } }, label)));
   $('progs').append(...Object.entries(MODEL).map(([key, label]) => h('button', { type: 'button', 'data-model': key, onclick: () => setModel(key) }, h('strong', null, label), ' ', h('span', null, SHORT[key]))));
-  $('subs').append(...Object.entries(PROG).map(([key, label]) => h('button', { type: 'button', 'data-prog': key, onclick: () => setProg(key) }, label)));
+  $('subs').append(...Object.entries(PROG).map(([key, label]) => h('button', { type: 'button', 'data-prog': key, onclick: () => setProg(key) }, label.split(' ')[0])));
   $('q').addEventListener('input', () => { hush(); note(''); renderList(); window.scrollTo(0, 0); $('browse').scrollTop = 0; });
   $('q').addEventListener('focus', () => { if (phone) { document.body.classList.add('typing'); $('say-hint').hidden = false; } });
-  $('q').addEventListener('blur', () => { document.body.classList.remove('typing'); $('say-hint').hidden = true; });
+  // 안내를 바로 숨기면 목록이 밀려 올라가 방금 누른 항목이 열리지 않는다. 누르기가 끝난 뒤 숨긴다.
+  $('q').addEventListener('blur', () => setTimeout(() => { if (document.activeElement === $('q')) return; document.body.classList.remove('typing'); $('say-hint').hidden = true; $('say-hint').textContent = SAY; }, 300));
   $('clear').addEventListener('click', () => { $('q').value = ''; renderList(); $('q').focus(); });
   $('search-form').addEventListener('submit', (ev) => { ev.preventDefault(); submit(); });
-  $('mic').hidden = !Speech.canListen;
+  $('mic').hidden = !(Speech.canListen || phone); paintMic();
   if (Speech.canSpeak) {
     const paint = () => { $('sound').textContent = state.sound ? '자동 읽기 켜짐' : '자동 읽기 꺼짐'; $('sound').setAttribute('aria-pressed', String(state.sound)); };
     $('sound').hidden = false; paint();

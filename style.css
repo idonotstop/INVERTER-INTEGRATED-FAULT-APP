@@ -281,3 +281,52 @@ body.unset .dock, body.unset .seg { display: none; }
 .seg.sub { margin-top: 8px; }
 .seg.sub button { min-height: 44px; }
 .row.acs .ko { grid-column: 1; }
+
+/* 기종 선택 단추: 고른 기종은 흰 바탕에 검은 글씨, 테두리를 따라 밝은 빛이 시계 방향으로 돈다 */
+#progs { gap: 6px; border: 0; overflow: visible; }
+#progs button { position: relative; isolation: isolate; overflow: hidden; border: 0; border-radius: 10px; background: #667073; }
+#progs button::after { content: ""; position: absolute; z-index: -1; inset: 1px; border-radius: 9px; background: var(--keypad); }
+#progs button[aria-pressed="true"] { background: #7a5a00; }
+#progs button[aria-pressed="true"]::after { inset: 4px; border-radius: 7px; background: var(--keypad-text); }
+#progs button[aria-pressed="true"]::before { content: ""; position: absolute; z-index: -2; top: 50%; left: 50%; width: 400px; height: 400px; margin: -200px 0 0 -200px; background: conic-gradient(transparent 0 50%, #ffb300 72%, #ffe95c 90%, #ffffff 99%, transparent 100%); animation: lap 1.1s linear infinite; }
+#progs button span { opacity: 1; }
+@keyframes lap { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { #progs button[aria-pressed="true"]::before { animation: none; background: #ffe95c; } }
+.choose button { border-radius: 10px; }
+
+/* 큰 제목과 그 옆의 종료 단추 */
+.topbar { padding-bottom: 4px; }
+.topbar h1 { flex: 1; margin: 0; font-size: clamp(1.1875rem, 6.3vw, 1.6875rem); font-weight: 800; line-height: 1.25; }
+.topbar #quit { flex: none; padding: 0 14px; border: 1px solid #667073; border-radius: 10px; background: #b3201d; color: #ffffff; font-weight: 700; text-decoration: none; }
+#quit-how { margin: 6px 0 10px; padding: 10px 14px; border-radius: 10px; background: var(--keypad-text); color: #1e2426; }
+@media (max-width: 340px) { .topbar h1 { font-size: 1.125rem; } .topbar #quit { padding: 0 10px; } }
+
+/* 아래 한 줄: 음성 검색, 공유, 자동 읽기 */
+.dock { gap: 6px; padding-left: 12px; padding-right: 12px; }
+.dock button { flex: 1 1 0; min-width: 0; padding: 4px; border-radius: 10px; font-size: .9375rem; line-height: 1.3; }
+.dock .main { flex: 1.5 1 0; font-size: 1.0625rem; }
+#sound[aria-pressed="true"] { background: #bccaa4; color: #1c2815; font-weight: 700; }
+body.unset .dock { display: flex; }
+body.unset #mic, body.unset.typing .dock { display: none; }
+
+/* 맨 아래 홈 화면에 추가 */
+.app-buttons { display: flex; margin-bottom: 14px; }
+.app-buttons:not(:has(button:not([hidden]))) { display: none; }
+.app-buttons button, #install-how button { min-height: 48px; padding: 0 18px; border: 1px solid var(--muted); border-radius: 10px; background: var(--sheet); color: var(--ink); font-weight: 700; }
+#install-how { margin-bottom: 16px; color: var(--ink); }
+#install-how button { display: block; margin-top: 8px; }
+
+/* 검색창 이름표(왼쪽 위)와 작은 표준/크레인 단추(오른쪽) */
+.find-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; margin-bottom: 8px; }
+.find-title { display: flex; align-items: center; gap: 6px; font-size: 1.25rem; font-weight: 800; white-space: nowrap; }
+.find-title svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+.find-head .seg.sub { display: grid; grid-template-columns: 1fr 1fr; margin: 0; } /* 두 단추는 늘 같은 크기 */
+.find-head .seg.sub button { min-width: 72px; min-height: 36px; padding: 0 10px; font-size: .875rem; white-space: nowrap; }
+#mic.on { border-color: #fff; animation: hearing 1.2s ease-in-out infinite alternate; }
+@keyframes hearing { to { background: #e0433f; } }
+@media (prefers-reduced-motion: reduce) { #mic.on { animation: none; } }
+.topbar #quit { transition: background .15s, color .15s; }
+.topbar #quit:active, .topbar #quit.pressed { background: #ffb3ad; color: #6d100e; }
+/* 영어 제목은 한 줄. app.js의 fitTitle이 화면 너비에 꽉 차는 크기로 맞춘다 */
+.topbar h1 { min-width: 0; font-size: 4vw; line-height: 1.25; white-space: nowrap; letter-spacing: -.02em; }
+.topbar #quit { padding: 0 10px; }
